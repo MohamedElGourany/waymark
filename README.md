@@ -178,6 +178,7 @@ There are more executions than steps because of the kills and of failures the te
 - Workflow code has to be repeatable: time, random numbers and requests belong in steps. Waymark compares the kind, name and order of calls, not their inputs. A changed prompt in a finished step is not noticed.
 - If a worker's event loop is blocked for longer than the lease (30 seconds by default), its run goes to another worker and the step runs twice, with one result recorded.
 - An attempt that ignores its `signal` goes on in the background after a timeout, next to the new attempt.
+- `maxInterruptions` protects against a step that kills its worker. Workflow code between the steps that does so is tried again without end, so keep that code light.
 - A cancelled run stops where it is. The workflow gets no chance to clean up.
 - Finished runs stay in the file until you delete them. Results are stored as they are, not encrypted. A new file is readable by its owner only.
 - A replay goes through all earlier steps, so a run with many thousands of them gets slow to wake.
