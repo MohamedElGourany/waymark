@@ -1,0 +1,41 @@
+{
+  "name": "waymark",
+  "version": "0.1.0",
+  "description": "Long AI jobs that survive crashes and restarts, kept in one SQLite file.",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MohamedElGourany/waymark.git"
+  },
+  "keywords": [
+    "durable-execution",
+    "workflow",
+    "ai-agents",
+    "sqlite",
+    "job-queue"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
