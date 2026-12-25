@@ -1,14 +1,11 @@
-import { mkdtempSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { statSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LeaseLostError, RunNotFoundError } from "../src/errors.js";
 import { MemoryStore } from "../src/memory-store.js";
 import { SqliteStore } from "../src/sqlite-store.js";
 import type { Claim, Lease, NewCall, Store } from "../src/store.js";
-
-const newFile = () => join(mkdtempSync(join(tmpdir(), "waymark-")), "jobs.db");
+import { newFile } from "./helpers.js";
 
 const kinds: [string, () => Store][] = [
   ["MemoryStore", () => new MemoryStore()],
