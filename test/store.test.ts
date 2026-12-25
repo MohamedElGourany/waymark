@@ -1,9 +1,19 @@
+import { mkdtempSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LeaseLostError, RunNotFoundError } from "../src/errors.js";
 import { MemoryStore } from "../src/memory-store.js";
+import { SqliteStore } from "../src/sqlite-store.js";
 import type { Claim, Lease, NewCall, Store } from "../src/store.js";
 
-const kinds: [string, () => Store][] = [["MemoryStore", () => new MemoryStore()]];
+const newFile = () => join(mkdtempSync(join(tmpdir(), "waymark-")), "jobs.db");
+
+const kinds: [string, () => Store][] = [
+  ["MemoryStore", () => new MemoryStore()],
+  ["SqliteStore", () => new SqliteStore(newFile())],
+];
 
 const boom = { name: "Error", message: "boom" };
 const call = (seq: number, changes: Partial<NewCall> = {}): NewCall => ({
@@ -322,5 +332,47 @@ describe.each(kinds)("%s", (_, open) => {
       { at: 201, type: "done", seq: 0, detail: {} },
       { at: 202, type: "run_completed", seq: null, detail: {} },
     ]);
+  });
+});
+
+describe("SqliteStore files", () => {
+  it("keeps everything when closed and opened again", () => {
+    const file = newFile();
+    const first = new SqliteStore(file);
+    first.createRun({ id: "r", workflow: "w", key: "k", input: '"é\\u0000"' }, 1);
+    const before = [first.getRun("r"), first.getLog("r")];
+    first.close();
+    first.close();
+    const second = new SqliteStore(file);
+    expect([second.getRun("r"), second.getLog("r")]).toEqual(before);
+    second.close();
+  });
+
+  it("lets two connections compete for one run", () => {
+    const file = newFile();
+    const [a, b] = [new SqliteStore(file), new SqliteStore(file)];
+    a.createRun({ id: "r", workflow: "w", key: null, input: null }, 0);
+    const options = { workflows: ["w"], at: 0, leaseMs: 100 };
+    expect(a.claim({ ...options, worker: "a" })?.run.token).toBe(1);
+    expect(b.claim({ ...options, worker: "b" })).toBeUndefined();
+    a.close();
+    b.close();
+  });
+
+  it("creates a file only its owner can read", () => {
+    const file = newFile();
+    new SqliteStore(file).close();
+    expect(statSync(file).mode & 0o077).toBe(0);
+  });
+
+  it("does not touch a database of another program or a newer version", () => {
+    const foreign = newFile();
+    const db = new DatabaseSync(foreign);
+    db.exec("CREATE TABLE customers (id INTEGER)");
+    expect(() => new SqliteStore(foreign)).toThrow("database of something else");
+    db.exec("PRAGMA user_version = 7");
+    expect(() => new SqliteStore(foreign)).toThrow("format 7");
+    expect(db.prepare("PRAGMA journal_mode").get()).toEqual({ journal_mode: "delete" });
+    db.close();
   });
 });
