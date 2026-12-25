@@ -33,10 +33,10 @@ export async function finish(
 }
 
 /** Waits in real time until something is true. */
-export async function until(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + 5000;
+export async function until(condition: () => boolean, ms = 5000): Promise<void> {
+  const deadline = Date.now() + ms;
   while (!condition()) {
-    if (Date.now() > deadline) throw new Error("It did not happen in 5 seconds");
+    if (Date.now() > deadline) throw new Error(`It did not happen in ${ms} ms`);
     await new Promise((resolve) => setTimeout(resolve, 2));
   }
 }

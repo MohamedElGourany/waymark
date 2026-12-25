@@ -8,7 +8,9 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
     "types": ["node"],
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "paths": { "waymark": ["./src/index.ts"] }
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "examples", "vitest.config.ts"]
 }

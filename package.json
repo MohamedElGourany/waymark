@@ -34,11 +34,15 @@
     "build": "tsc -p tsconfig.build.json",
     "prepare": "npm run build",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && vitest run"
+    "test": "npm run build && vitest run",
+    "test:kill": "npm run build && vitest run test/kill.test.ts --reporter=verbose",
+    "example": "npm run build --silent && node --disable-warning=ExperimentalWarning examples/research/main.ts"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@types/node": "^22.20.8",
     "typescript": "^7.1.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   }
 }

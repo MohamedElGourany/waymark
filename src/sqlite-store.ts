@@ -228,8 +228,8 @@ export class SqliteStore implements Store {
 
   addCall(lease: Lease, call: NewCall, at: number): void {
     this.fenced(lease, () => {
-      const row = this.get("SELECT count(*) AS count FROM calls WHERE run_id = ?", lease.runId);
-      if (call.seq !== row?.count) throw new Error(`Call ${call.seq} is out of order`);
+      const row = this.get("SELECT coalesce(max(seq), -1) + 1 AS next FROM calls WHERE run_id = ?", lease.runId);
+      if (call.seq !== row?.next) throw new Error(`Call ${call.seq} is out of order`);
       this.run(
         "INSERT INTO calls (run_id, seq, kind, name, status, after, wake_at) VALUES (?, ?, ?, ?, 'open', ?, ?)",
         lease.runId,
