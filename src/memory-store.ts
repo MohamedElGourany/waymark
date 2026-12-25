@@ -91,11 +91,7 @@ export class MemoryStore implements Store {
     if (!next) return undefined;
     const { run, calls } = next;
     const lostBy = run.status === "running" ? run.worker : null;
-    for (const call of calls) {
-      if (call.status !== "running") continue;
-      call.status = "open";
-      call.crashes++;
-    }
+    interrupt(calls);
     Object.assign(run, { status: "running", worker, token: run.token + 1, readyAt: at + leaseMs });
     log(next, at, "claimed", null, lostBy === null ? { worker } : { worker, lostBy });
     return structuredClone({ run, calls });
@@ -111,7 +107,7 @@ export class MemoryStore implements Store {
 
   release(lease: Lease, at: number): void {
     const entry = this.held(lease);
-    for (const call of entry.calls) if (call.status === "running") call.status = "open";
+    interrupt(entry.calls);
     Object.assign(entry.run, { status: "queued", readyAt: at, worker: null });
     log(entry, at, "released");
   }
@@ -134,7 +130,7 @@ export class MemoryStore implements Store {
       error: null,
       starts: 0,
       failures: 0,
-      crashes: 0,
+      interruptions: 0,
     });
     if (call.kind !== "step") log(entry, at, "called", call.seq, { until: call.wakeAt });
   }
@@ -206,7 +202,7 @@ export class MemoryStore implements Store {
     for (const call of entry.calls) {
       if (call.status === "abandoned") call.status = "open";
       if (reopen.includes(call.seq)) {
-        Object.assign(call, { status: "open", position: null, error: null, wakeAt: null, failures: 0, crashes: 0 });
+        Object.assign(call, { status: "open", position: null, error: null, wakeAt: null, failures: 0, interruptions: 0 });
       }
     }
     Object.assign(entry.run, { status: "queued", error: null, finishedAt: null, readyAt: at });
@@ -230,6 +226,14 @@ export class MemoryStore implements Store {
 
 function log(entry: Entry, at: number, type: LogType, seq: number | null = null, detail: LogEntry["detail"] = {}): void {
   entry.log.push(structuredClone({ at, type, seq, detail }));
+}
+
+function interrupt(calls: CallRecord[]): void {
+  for (const call of calls) {
+    if (call.status !== "running") continue;
+    call.status = "open";
+    call.interruptions++;
+  }
 }
 
 function openCall(entry: Entry, seq: number): CallRecord {

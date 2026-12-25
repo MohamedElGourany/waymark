@@ -90,7 +90,7 @@ describe("retry policy", () => {
   });
 
   it("refuses settings that make no sense", () => {
-    for (const options of [{ attempts: 0 }, { attempts: 1.5 }, { maxCrashes: 0 }, { backoff: { jitter: 2 } }, { backoff: { factor: 0.5 } }]) {
+    for (const options of [{ attempts: 0 }, { attempts: 1.5 }, { maxInterruptions: 0 }, { backoff: { jitter: 2 } }, { backoff: { factor: 0.5 } }]) {
       expect(() => policy(options)).toThrow(RangeError);
     }
   });

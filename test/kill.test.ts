@@ -30,7 +30,10 @@ interface Execution {
 }
 
 const children = new Set<ChildProcess>();
+/** Whether killed workers are still replaced. Ends with the test, also if it fails. */
+let replacing = false;
 afterEach(async () => {
+  replacing = false;
   for (const child of children) child.kill("SIGKILL");
   await until(() => children.size === 0);
 });
@@ -78,17 +81,17 @@ describe("processes killed with SIGKILL", () => {
     const { file, store, audit, executions, client } = open();
     const runs: string[] = [];
     let kills = 0;
-    let quietEnd = false;
+    replacing = true;
 
     const slot = async (): Promise<void> => {
-      while (!quietEnd) {
+      while (replacing) {
         const child = launch(file, kills < KILLS ? 0.002 : 0);
         const exit = once(child, "exit") as Promise<[number | null, string | null]>;
         // The other source of kills, at any moment rather than at a statement.
         if (kills < KILLS) void sleep(100 + Math.random() * 1200).then(() => child.kill("SIGKILL"));
         const [code, signal] = await exit;
         if (signal === "SIGKILL") kills++;
-        else if (!quietEnd) throw new Error(`A worker ended by itself, with code ${code}`);
+        else if (replacing) throw new Error(`A worker ended by itself, with code ${code}`);
       }
     };
     const slots = Promise.all(Array.from({ length: WORKERS }, slot));
@@ -103,7 +106,7 @@ describe("processes killed with SIGKILL", () => {
         }
         await sleep(20);
       }
-      quietEnd = true;
+      replacing = false;
       for (const child of children) child.kill("SIGTERM");
     };
     await Promise.all([slots, feed()]);

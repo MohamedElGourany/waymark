@@ -51,8 +51,8 @@ export interface CallRecord {
   /** Attempts begun, including those cut short by a crash or a restart. */
   starts: number;
   failures: number;
-  /** Attempts during which the worker disappeared. */
-  crashes: number;
+  /** Attempts cut short, because the worker disappeared or was stopped. */
+  interruptions: number;
 }
 
 export type LogType =

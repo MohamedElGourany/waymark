@@ -80,6 +80,7 @@ describe("command line", () => {
     expect((await run("list", file, "--status", "failed")).out).toBe("");
     expect(await run("list", file, "--status", "odd")).toMatchObject({ code: 1, err: expect.stringContaining("odd") });
     expect(await run("resume", file, id)).toMatchObject({ code: 1, err: expect.stringContaining("only failed runs") });
+    expect(await run("send", file, id, "approve", "yes")).toMatchObject({ code: 1, err: expect.stringContaining("not JSON") });
     expect(await run("cancel", file, id)).toMatchObject({ code: 0 });
     expect(await run("cancel", file, id)).toMatchObject({ code: 1, err: `waymark: Run ${id} is already cancelled\n` });
     expect(await run("inspect", file, "nope")).toMatchObject({ code: 1, err: "waymark: There is no run nope\n" });

@@ -495,7 +495,7 @@ describe("workers", () => {
 
     ends[0]?.("from first");
     await first;
-    expect(env.store.getCalls(id)).toMatchObject([{ status: "running", result: null, starts: 2, crashes: 1 }]);
+    expect(env.store.getCalls(id)).toMatchObject([{ status: "running", result: null, starts: 2, interruptions: 1 }]);
     ends[1]?.("from second");
     await second;
     expect(await env.client.result(job, id)).toBe("from second");
@@ -520,7 +520,7 @@ describe("workers", () => {
 
   it("gives up on a step that keeps killing its worker", async () => {
     const env = setup();
-    const job = workflow("job", (ctx) => ctx.step("poison", () => new Promise(() => {}), { maxCrashes: 3 }));
+    const job = workflow("job", (ctx) => ctx.step("poison", () => new Promise(() => {}), { maxInterruptions: 3 }));
     const { id } = env.client.start(job, undefined);
     for (let i = 0; i < 4; i++) {
       // Each of these workers freezes in the middle of the step.
@@ -530,7 +530,7 @@ describe("workers", () => {
       await turns(5);
       env.clock.advance("30s");
     }
-    expect(env.client.get(id).error?.message).toContain("the process died 3 times while this step was running");
+    expect(env.client.get(id).error?.message).toContain("it was cut short by a crash or a shutdown 3 times");
   });
 
   it("finishes the step under way when stopped, and gives the run back", async () => {
@@ -558,7 +558,6 @@ describe("workers", () => {
     const job = workflow("job", (ctx) =>
       ctx.step("slow", (attempt) => (attempt.number > 1 ? "ok" : ((signal = attempt.signal), new Promise(() => {}))), {
         attempts: 1,
-        maxCrashes: 1,
       }),
     );
     const { id } = env.client.start(job, undefined);
@@ -573,6 +572,22 @@ describe("workers", () => {
     expect(signal?.aborted).toBe(true);
     await visit(env, job);
     expect(await env.client.result(job, id)).toBe("ok");
+  });
+
+  it("never runs a step twice that allows one attempt and one interruption", async () => {
+    const env = setup();
+    const send = vi.fn(() => new Promise(() => {}));
+    const job = workflow("job", (ctx) => ctx.step("send", send, { attempts: 1, maxInterruptions: 1 }));
+    const { id } = env.client.start(job, undefined);
+    const first = env.worker({ workflows: [job] });
+    first.start();
+    await turns(5);
+    const stopped = first.stop({ grace: 0 });
+    env.clock.advance(1);
+    await stopped;
+    await visit(env, job);
+    expect(env.client.get(id).error?.message).toContain("cut short");
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("works on no more runs at once than allowed, and only on workflows it knows", async () => {

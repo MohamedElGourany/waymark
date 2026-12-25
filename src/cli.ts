@@ -77,8 +77,7 @@ export async function main(args: string[], { out, err, clock = systemClock }: Su
         out("The run is queued again.\n");
       } else {
         const id = runId as string;
-        const changed =
-          command === "cancel" ? client.cancel(id) : client.sendEvent(id, event as string, JSON.parse(payload ?? "null"));
+        const changed = command === "cancel" ? client.cancel(id) : client.sendEvent(id, event as string, parse(payload));
         if (!changed) throw new Error(`Run ${id} is already ${client.get(id).status}`);
         out(command === "cancel" ? "The run is cancelled.\n" : "The event is sent.\n");
       }
@@ -89,6 +88,14 @@ export async function main(args: string[], { out, err, clock = systemClock }: Su
   } catch (error) {
     err(`waymark: ${error instanceof Error ? error.message : String(error)}\n`);
     return 1;
+  }
+}
+
+function parse(payload = "null"): unknown {
+  try {
+    return JSON.parse(payload);
+  } catch {
+    throw new Error(`The payload is not JSON: ${payload}. Text needs its own quotes, as in '"yes"'`);
   }
 }
 

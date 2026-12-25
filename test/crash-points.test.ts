@@ -107,8 +107,8 @@ describe.each([
       expect(outcomes, `${at}: ${call.name}`).toHaveLength(1);
       if (call.kind !== "step") continue;
       // Every extra run is explained by the crash it was cut short by, or by a failed attempt.
-      expect(runs.get(call.name), `${at}: ${call.name}`).toBeLessThanOrEqual(1 + call.crashes + call.failures);
-      expect(call.crashes, `${at}: ${call.name}`).toBeLessThanOrEqual(points.length);
+      expect(runs.get(call.name), `${at}: ${call.name}`).toBeLessThanOrEqual(1 + call.interruptions + call.failures);
+      expect(call.interruptions, `${at}: ${call.name}`).toBeLessThanOrEqual(points.length);
     }
     store.close();
   };

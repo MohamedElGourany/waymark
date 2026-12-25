@@ -105,7 +105,7 @@ describe.each(kinds)("%s", (_, open) => {
 
       const next = claim(150, "b");
       expect(next?.run).toMatchObject({ worker: "b", token: 2 });
-      expect(next?.calls).toMatchObject([{ status: "open", starts: 1, crashes: 1 }]);
+      expect(next?.calls).toMatchObject([{ status: "open", starts: 1, interruptions: 1 }]);
 
       const refused: (() => unknown)[] = [
         () => store.verify(old),
@@ -124,14 +124,14 @@ describe.each(kinds)("%s", (_, open) => {
       expect([store.getRun("r"), store.getCalls("r"), store.getLog("r")]).toEqual(before);
     });
 
-    it("does not count a clean release as a crash", () => {
+    it("counts an attempt cut short by a release", () => {
       create("r");
       const lease = hold();
       store.addCall(lease, call(0), 0);
       store.startAttempt(lease, 0, 0);
       store.release(lease, 7);
       expect(() => store.verify(lease)).toThrow(LeaseLostError);
-      expect(claim(7, "b")?.calls).toMatchObject([{ status: "open", starts: 1, crashes: 0 }]);
+      expect(claim(7, "b")?.calls).toMatchObject([{ status: "open", starts: 1, interruptions: 1 }]);
     });
   });
 
@@ -171,7 +171,7 @@ describe.each(kinds)("%s", (_, open) => {
       store.addCall(lease, call(0), 0);
       store.startAttempt(lease, 0, 1);
       store.retryLater(lease, 0, boom, 50, 2);
-      expect(store.getCalls("r")).toMatchObject([{ status: "open", wakeAt: 50, starts: 1, failures: 1, crashes: 0 }]);
+      expect(store.getCalls("r")).toMatchObject([{ status: "open", wakeAt: 50, starts: 1, failures: 1, interruptions: 0 }]);
       expect(store.startAttempt(lease, 0, 50)).toBe(2);
       expect(store.getCalls("r")).toMatchObject([{ status: "running", wakeAt: null, starts: 2, failures: 1 }]);
     });

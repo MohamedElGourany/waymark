@@ -41,19 +41,19 @@ const SCHEMA = `
   CREATE INDEX runs_created ON runs (created_at);
 
   CREATE TABLE calls (
-    run_id   TEXT NOT NULL REFERENCES runs (id) ON DELETE CASCADE,
-    seq      INTEGER NOT NULL,
-    kind     TEXT NOT NULL CHECK (kind IN ('step', 'sleep', 'event')),
-    name     TEXT NOT NULL,
-    status   TEXT NOT NULL CHECK (status IN ('open', 'running', 'done', 'failed', 'abandoned')),
-    after    INTEGER NOT NULL,
-    position INTEGER,
-    result   TEXT,
-    error    TEXT,
-    wake_at  INTEGER,
-    starts   INTEGER NOT NULL DEFAULT 0,
-    failures INTEGER NOT NULL DEFAULT 0,
-    crashes  INTEGER NOT NULL DEFAULT 0,
+    run_id        TEXT NOT NULL REFERENCES runs (id) ON DELETE CASCADE,
+    seq           INTEGER NOT NULL,
+    kind          TEXT NOT NULL CHECK (kind IN ('step', 'sleep', 'event')),
+    name          TEXT NOT NULL,
+    status        TEXT NOT NULL CHECK (status IN ('open', 'running', 'done', 'failed', 'abandoned')),
+    after         INTEGER NOT NULL,
+    position      INTEGER,
+    result        TEXT,
+    error         TEXT,
+    wake_at       INTEGER,
+    starts        INTEGER NOT NULL DEFAULT 0,
+    failures      INTEGER NOT NULL DEFAULT 0,
+    interruptions INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (run_id, seq),
     UNIQUE (run_id, position),
     CHECK ((position IS NOT NULL) = (status IN ('done', 'failed')))
@@ -82,7 +82,8 @@ const SCHEMA = `
 
 const RUN = `id, workflow, key, status, input, output, error, created_at AS createdAt,
   finished_at AS finishedAt, ready_at AS readyAt, worker, token`;
-const CALL = "seq, kind, name, status, after, position, result, error, wake_at AS wakeAt, starts, failures, crashes";
+const CALL = `seq, kind, name, status, after, position, result, error, wake_at AS wakeAt,
+  starts, failures, interruptions`;
 
 type Row<T extends { error: StoredError | null }> = Omit<T, "error"> & { error: string | null };
 
@@ -179,7 +180,7 @@ export class SqliteStore implements Store {
       if (!row) return undefined;
       const { id, status, worker: previous } = toRun(row);
       const lostBy = status === "running" ? previous : null;
-      this.run("UPDATE calls SET status = 'open', crashes = crashes + 1 WHERE run_id = ? AND status = 'running'", id);
+      this.interrupt(id);
       this.run(
         "UPDATE runs SET status = 'running', worker = ?, token = token + 1, ready_at = ? WHERE id = ?",
         worker,
@@ -203,7 +204,7 @@ export class SqliteStore implements Store {
 
   release(lease: Lease, at: number): void {
     this.fenced(lease, () => {
-      this.run("UPDATE calls SET status = 'open' WHERE run_id = ? AND status = 'running'", lease.runId);
+      this.interrupt(lease.runId);
       this.run("UPDATE runs SET status = 'queued', ready_at = ?, worker = NULL WHERE id = ?", at, lease.runId);
       this.log(lease.runId, at, "released");
     });
@@ -316,7 +317,8 @@ export class SqliteStore implements Store {
       if (isFinished(this.existing(runId).status)) return false;
       this.run("INSERT INTO events (run_id, name, payload, sent_at) VALUES (?, ?, ?, ?)", runId, name, payload, at);
       this.run(
-        "UPDATE runs SET ready_at = min(coalesce(ready_at, ?1), ?1) WHERE id = ?2 AND status = 'waiting'",
+        "UPDATE runs SET ready_at = min(coalesce(ready_at, ?), ?) WHERE id = ? AND status = 'waiting'",
+        at,
         at,
         runId,
       );
@@ -339,7 +341,7 @@ export class SqliteStore implements Store {
       const reopen = callsToReopen(this.existing(runId), this.getCalls(runId));
       this.run("UPDATE calls SET status = 'open' WHERE run_id = ? AND status = 'abandoned'", runId);
       this.run(
-        `UPDATE calls SET status = 'open', position = NULL, error = NULL, wake_at = NULL, failures = 0, crashes = 0
+        `UPDATE calls SET status = 'open', position = NULL, error = NULL, wake_at = NULL, failures = 0, interruptions = 0
          WHERE run_id = ? AND seq IN (SELECT value FROM json_each(?))`,
         runId,
         JSON.stringify(reopen),
@@ -400,6 +402,13 @@ export class SqliteStore implements Store {
     const run = this.getRun(runId);
     if (!run) throw new RunNotFoundError(runId);
     return run;
+  }
+
+  private interrupt(runId: string): void {
+    this.run(
+      `UPDATE calls SET status = 'open', interruptions = interruptions + 1 WHERE run_id = ? AND status = 'running'`,
+      runId,
+    );
   }
 
   private openCall(runId: string, seq: number): CallRecord {

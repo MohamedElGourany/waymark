@@ -27,7 +27,7 @@ const work = (item) => async ({ idempotencyKey, number }) => {
   return nonce;
 };
 
-const options = { attempts: 1000, maxCrashes: 1000, backoff: { first: 5, max: 20 } };
+const options = { attempts: 1000, maxInterruptions: 1000, backoff: { first: 5, max: 20 } };
 
 export const chaos = workflow("chaos", async (ctx, items) => {
   const plan = await ctx.step("plan", work("plan"), options);

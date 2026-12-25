@@ -173,7 +173,7 @@ export class Execution {
       if (!record) {
         const call = { seq, kind, name, after: this.seen, wakeAt };
         this.options.store.addCall(this.lease, call, this.options.clock.now());
-        record = { ...call, status: "open", position: null, result: null, error: null, starts: 0, failures: 0, crashes: 0 };
+        record = { ...call, status: "open", position: null, result: null, error: null, starts: 0, failures: 0, interruptions: 0 };
       }
       const call: Call = { record, work, resolve, reject };
       this.calls.push(call);
@@ -227,9 +227,9 @@ export class Execution {
     const { store, clock } = this.options;
     const { record, work } = call;
     if (!work) return;
-    if (record.crashes >= work.policy.maxCrashes) {
-      const message = `the process died ${record.crashes} times while this step was running`;
-      return this.settle(call, { ok: false, error: { name: "CrashLimitError", message } });
+    if (record.interruptions >= work.policy.maxInterruptions) {
+      const message = `it was cut short by a crash or a shutdown ${record.interruptions} times`;
+      return this.settle(call, { ok: false, error: { name: "InterruptionLimitError", message } });
     }
     const number = store.startAttempt(this.lease, record.seq, clock.now());
     record.wakeAt = null;
