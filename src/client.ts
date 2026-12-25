@@ -4,6 +4,7 @@ import { type Clock, type Duration, systemClock, toMs } from "./clock.js";
 import { KeyConflictError, RunCancelledError, RunFailedError, RunNotFoundError } from "./errors.js";
 import { decode, encode } from "./json.js";
 import type { ListOptions, RunRecord, Store } from "./store.js";
+import { timeline } from "./timeline.js";
 import { checkName, type Workflow } from "./workflow.js";
 
 export interface StartOptions {
@@ -108,6 +109,11 @@ export class Client {
     const run = this.store.getRun(runId);
     if (!run) throw new RunNotFoundError(runId);
     return run;
+  }
+
+  /** The run as a readable timeline. */
+  inspect(runId: string): string {
+    return timeline(this.get(runId), this.store.getCalls(runId), this.store.getLog(runId));
   }
 
   list(options?: ListOptions): RunRecord[] {

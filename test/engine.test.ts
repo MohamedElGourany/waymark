@@ -430,6 +430,16 @@ describe("code that changed", () => {
     expect(env.client.get(id).error?.message).toContain("does not get to it in time");
   });
 
+  it("notices a missing wait before it goes on waiting", async () => {
+    const env = setup();
+    const both = workflow("job", async (ctx) => void (await Promise.all([ctx.sleep("1d"), ctx.waitForEvent("stop")])));
+    const { id } = env.client.start(both, undefined);
+    await visit(env, both);
+    env.client.sendEvent(id, "other");
+    await visit(env, workflow("job", (ctx) => ctx.sleep("1d")));
+    expect(env.client.get(id).error?.message).toContain('Call 2 was a wait for event "stop"');
+  });
+
   it("allows new steps after the recorded ones", async () => {
     const env = setup();
     const old = workflow("job", original);
